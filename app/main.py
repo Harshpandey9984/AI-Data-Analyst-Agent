@@ -22,7 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from app.agent.graph import run_agent
-from app.agent.llm import create_chat_anthropic
+from app.agent.llm import create_llm
 from app.config import Settings, get_settings
 from app.db.connection import AppWriterDB, ReadOnlyDB
 from app.schemas import AskRequest, AskResponse
@@ -117,7 +117,8 @@ def create_app(
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "model": app.state.settings.anthropic_model,
+            "provider": app.state.settings.llm_provider,
+            "model": app.state.settings.active_model,
             "db_configured": app.state.db is not None,
         }
 
@@ -163,12 +164,13 @@ def create_app(
 
         active_llm = app.state.llm
         if active_llm is None:
-            if not s.anthropic_api_key:
+            if not s.has_active_api_key:
+                key_name = "GEMINI_API_KEY" if s.llm_provider == "gemini" else "ANTHROPIC_API_KEY"
                 return JSONResponse(
                     status_code=503,
-                    content={"error": "llm_unconfigured", "message": "ANTHROPIC_API_KEY is not configured on this server."},
+                    content={"error": "llm_unconfigured", "message": f"{key_name} is not configured on this server."},
                 )
-            active_llm = create_chat_anthropic(s)
+            active_llm = create_llm(s)
 
         resp = run_agent(
             body.question,

@@ -11,7 +11,18 @@
 | **Test isolation** | `test_app_writer_role_isolated_from_raw_schema` failed on 2nd run | Previous run's committed rate-limit row persisted in the same minute window | Truncated `app_ops.*` in module fixture setup | `tests/test_db.py` (repeatable green) |
 | **Forecast baseline math** | Oscillating `100/101` test series unexpectedly beat naïve repeat-last | Even month 12 landed on `101` while holdout was `100`, giving linear mean `100.5` lower MAE than `101` | Used realistic ramp-then-plateau holdout where linear extrapolation genuinely overshoots | `tests/test_tools.py` |
 
-## Live Evaluation Failure Taxonomy (Ready for Phase 8 API Runs)
+## Live Smoke-Test Findings (`gemini-3.5-flash-lite`, Config D — 2026-12-29)
+
+Source: `eval/results/live_smoke_gemini_D.json` (real 1,550,922-row `olist` Postgres DB, `agent_ro` role):
+
+| Question | Observed Behavior | Root Cause / Lesson |
+|---|---|---|
+| `dev-11` (`customer_unique_id` trap) | Exact **`93,358`**, `evidence: medium`, trace had `submit_answer:error` → `submit_answer:ok` | Pydantic caught malformed initial `claims` payload; agent self-corrected cleanly on next turn |
+| `dev-12` (`items × payments` fan-out trap) | Exact **`R$1,419,509.89`**, `evidence: high`, clean CTE pre-aggregation, trace had `submit_answer:error` → `submit_answer:ok` | Same schema self-correction; extra exploration steps consumed tokens fast (31.7K) |
+| `dev-14` (ambiguous) | `needs_clarification` in **1 step (783 ms)** | Semantic/prompt rules triggered cleanly |
+| `dev-17` (unanswerable profit margin) | `status: failed` (`GoogleRateLimitError`) after 7 exploration steps | Free-tier RPM limit hit after rapid multi-step calls; also shows model explored before concluding profit margin is absent |
+
+## Live Evaluation Failure Taxonomy (Ready for Full A–D Runs)
 
 Once `eval/run_eval.py --split dev --config <A|B|C|D> --confirm-spend` runs with a live `ANTHROPIC_API_KEY`, populate failures grouped by root cause:
 1. `fanout_join` — un-aggregated 1:N join (`items × payments`, `orders × reviews`, raw `geolocation`)

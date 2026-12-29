@@ -5,19 +5,20 @@
 ## Demo
 
 - **Local demo:** `docker compose up --build` → open `http://localhost:8000`
-- **Hosted deployment:** Pending hosting selection (recommended: **Neon Free 1 GB** + **Render Free**, or **Railway**; full `olist` DB with indexes measures **202 MB**).
+- **Hosted deployment:** Configured for **Render Free Web Service** ([render.yaml](render.yaml)) + **Neon Free PostgreSQL (1 GB)** — full guide in [docs/deploy_render.md](docs/deploy_render.md).
 - **Video script:** [docs/demo_script.md](docs/demo_script.md)
 
 ## Evaluation Results
 
-> Generated strictly from `eval/results/` via `python -m eval.report --split test`.
-> **No live Claude API evaluation runs have been executed yet** (awaiting `ANTHROPIC_API_KEY` and explicit `--confirm-spend` approval). Zero numbers are fabricated.
-
-```text
-No live evaluation results found for split `test` in `eval/results` yet.
-Run `python -m eval.run_eval --split test --config <A|B|C|D> --confirm-spend`
-once `ANTHROPIC_API_KEY` is configured.
-```
+> Full 60-question A/B/C/D benchmark pending explicit approval of `eval/dev.jsonl` + `eval/test.jsonl` (and `--confirm-spend` / free-tier rate pacing).
+> **Verified Live Smoke Test (`eval/results/live_smoke_gemini_D.json`)** — `gemini-3.5-flash-lite`, Config `D`, real 1,550,922-row PostgreSQL 16 `olist` DB (`agent_ro`):
+>
+> | Question ID | Type | Expected | Actual Status | Result Match | Evidence | Steps / Latency |
+> |---|---|---|---|---|---|---|
+> | `dev-11` | `customer_unique_id` trap | `93,358` | `answered` | **Exact (`93,358`)** | `medium` | 4 / 5.5s |
+> | `dev-12` | `items × payments` fan-out trap | `R$1,419,509.89` | `answered` | **Exact (`R$1,419,509.89`)** | `high` | 8 / 25.0s |
+> | `dev-14` | Ambiguous (`"best sellers"`) | `needs_clarification` | `needs_clarification` | **Exact** | — | 1 / 0.8s |
+> | `dev-17` | Unanswerable (`profit margin`) | `refused` | `failed` (`GoogleRateLimitError`) | Rate-limited (honest `failed`) | — | 7 / 16.7s |
 
 ## Baseline vs Agent Example
 

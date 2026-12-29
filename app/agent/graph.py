@@ -147,7 +147,7 @@ def run_agent(
             estimated_cost_usd=cost,
             trace=trace,
             config=config,
-            model=settings.anthropic_model,
+            model=settings.active_model,
         )
         # Stash verification metadata for eval scorer if caller inspects dynamically
         return resp

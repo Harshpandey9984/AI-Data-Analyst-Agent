@@ -64,7 +64,7 @@ def test_eval_refuses_unapproved_questions_and_paid_without_confirm(tmp_path: Pa
     with pytest.raises(ValueError, match="unapproved"):
         assert_all_approved([{"id": "x1", "approved": False}], "dev")
 
-    settings = Settings()
+    settings = Settings(_env_file=None, price_input_per_mtok=2.0, price_output_per_mtok=10.0)
     est = estimate_eval_cost_usd(20, "A", 1, settings)
     assert est > 0
 

@@ -1,0 +1,48 @@
+# Render Blueprint for the Reliable Data Analyst Agent
+# IMPORTANT: Pair this Free Web Service with a permanent free PostgreSQL host
+# such as Neon Free (1 GB) — Render's Free Postgres expires after 30 days.
+# Set secret env vars (sync: false) manually inside the Render Dashboard.
+
+services:
+  - type: web
+    name: reliable-data-agent
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: DATABASE_URL_RO
+        sync: false
+      - key: DATABASE_URL_WRITER
+        sync: false
+      - key: PRICE_INPUT_PER_MTOK
+        value: "0.00"
+      - key: PRICE_OUTPUT_PER_MTOK
+        value: "0.00"
+      - key: PRICE_CACHE_READ_PER_MTOK
+        value: "0.00"
+      - key: PRICE_CACHE_WRITE_PER_MTOK
+        value: "0.00"
+      - key: MAX_RESULT_ROWS
+        value: "50"
+      - key: MAX_ANALYSIS_ROWS
+        value: "5000"
+      - key: MAX_STEPS
+        value: "10"
+      - key: QUERY_TIMEOUT_MS
+        value: "10000"
+      - key: RATE_LIMIT_PER_IP_PER_MIN
+        value: "10"
+      - key: DAILY_REQUEST_CAP
+        value: "200"
+      - key: DAILY_SPEND_CAP_USD
+        value: "5.00"

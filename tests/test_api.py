@@ -17,8 +17,11 @@ from tests.fake_llm import FakeBoundLLM, make_tool_call_msg
 
 def _settings(**overrides) -> Settings:
     defaults = dict(
+        _env_file=None,
         anthropic_api_key="",
         anthropic_model="claude-sonnet-5-6",
+        database_url_ro="",
+        database_url_writer="",
         rate_limit_per_ip_per_min=2,
         daily_request_cap=5,
         daily_spend_cap_usd=1.0,
@@ -62,16 +65,11 @@ def test_ask_validation_500_char_cap_and_json_log_no_keys(caplog: pytest.LogCapt
         assert secret not in caplog.text
 
 
-def test_ask_rate_limit_and_daily_cap_against_postgres() -> None:
-    admin_url = os.environ.get("TEST_DATABASE_URL_ADMIN")
-    if not admin_url:
-        pytest.skip("TEST_DATABASE_URL_ADMIN not set (run via Docker Postgres)")
-
-    writer_url = admin_url.replace("postgres:postgres@", "app_writer:test_writer_pw_123@")
-    with psycopg.connect(admin_url, autocommit=True) as conn:
+def test_ask_rate_limit_and_daily_cap_against_postgres(pg_env: dict[str, str]) -> None:
+    with psycopg.connect(pg_env["admin_url"], autocommit=True) as conn:
         conn.execute("TRUNCATE TABLE app_ops.daily_usage, app_ops.rate_limits, app_ops.request_logs;")
 
-    writer = AppWriterDB(writer_url, min_size=1, max_size=2)
+    writer = AppWriterDB(pg_env["writer_url"], min_size=1, max_size=2)
     try:
         fake = FakeBoundLLM(
             [
@@ -92,20 +90,15 @@ def test_ask_rate_limit_and_daily_cap_against_postgres() -> None:
         writer.close()
 
 
-def test_ask_daily_spend_cap_returns_429() -> None:
-    admin_url = os.environ.get("TEST_DATABASE_URL_ADMIN")
-    if not admin_url:
-        pytest.skip("TEST_DATABASE_URL_ADMIN not set (run via Docker Postgres)")
-
-    writer_url = admin_url.replace("postgres:postgres@", "app_writer:test_writer_pw_123@")
-    with psycopg.connect(admin_url, autocommit=True) as conn:
+def test_ask_daily_spend_cap_returns_429(pg_env: dict[str, str]) -> None:
+    with psycopg.connect(pg_env["admin_url"], autocommit=True) as conn:
         conn.execute("TRUNCATE TABLE app_ops.daily_usage, app_ops.rate_limits, app_ops.request_logs;")
         conn.execute(
             "INSERT INTO app_ops.daily_usage (usage_date, request_count, estimated_spend_usd) "
             "VALUES (CURRENT_DATE, 1, 9.99);"
         )
 
-    writer = AppWriterDB(writer_url, min_size=1, max_size=2)
+    writer = AppWriterDB(pg_env["writer_url"], min_size=1, max_size=2)
     try:
         app = create_app(settings=_settings(daily_spend_cap_usd=5.0), llm=FakeBoundLLM([]), writer=writer)
         with TestClient(app) as client:

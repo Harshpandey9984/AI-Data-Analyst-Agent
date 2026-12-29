@@ -3,81 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
-import os
-import subprocess
-from pathlib import Path
-from urllib.parse import urlparse, urlunparse
 
 import psycopg
-from psycopg import sql as pg_sql
 import pytest
 
 from app.db.connection import AppWriterDB, ReadOnlyDB, RowLimitExceededError, SQLValidationError
-from scripts.load_data import load_all
-
-FIXTURE_DIR = Path(__file__).parent / "fixtures"
-ROLES_SQL = Path(__file__).parent.parent / "scripts" / "create_roles.sql"
-
-
-def _build_role_url(admin_url: str, user: str, password: str) -> str:
-    parsed = urlparse(admin_url)
-    host = parsed.hostname or "localhost"
-    port = f":{parsed.port}" if parsed.port else ""
-    return urlunparse((parsed.scheme, f"{user}:{password}@{host}{port}", parsed.path, "", "", ""))
-
-
-@pytest.fixture(scope="module")
-def pg_env() -> dict[str, str]:
-    admin_url = os.environ.get("TEST_DATABASE_URL_ADMIN")
-    if not admin_url:
-        pytest.skip("TEST_DATABASE_URL_ADMIN not set (run via Docker Postgres)")
-
-    ro_pw = "test_ro_pw_123"
-    writer_pw = "test_writer_pw_123"
-
-    # Load tiny synthetic fixture into olist_test
-    load_all(admin_url, FIXTURE_DIR)
-
-    # Execute create_roles.sql using psycopg? Notice \gexec is a psql meta-command, so use psql if available
-    # or emulate cleanly via psycopg when psql binary isn't in Python image.
-    sql_text = ROLES_SQL.read_text(encoding="utf-8")
-    if subprocess.run(["which", "psql"], capture_output=True).returncode == 0:
-        subprocess.run(
-            ["psql", admin_url, "-v", "ON_ERROR_STOP=1", "-v", f"agent_ro_pw={ro_pw}", "-v", f"app_writer_pw={writer_pw}", "-f", str(ROLES_SQL)],
-            check=True,
-        )
-    else:
-        # Execute role DDL + exact grants from scripts/create_roles.sql without psql meta-command
-        with psycopg.connect(admin_url, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                # Create tables & locks by stripping \gexec blocks
-                ddl_part = sql_text.split("-- Create roles idempotently")[0]
-                cur.execute(ddl_part)
-                for role, pw in (("agent_ro", ro_pw), ("app_writer", writer_pw)):
-                    cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s;", (role,))
-                    if cur.fetchone() is None:
-                        cur.execute(
-                            pg_sql.SQL(
-                                "CREATE ROLE {} LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT"
-                            ).format(pg_sql.Identifier(role), pg_sql.Literal(pw))
-                        )
-                    else:
-                        cur.execute(
-                            pg_sql.SQL(
-                                "ALTER ROLE {} WITH LOGIN PASSWORD {} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT"
-                            ).format(pg_sql.Identifier(role), pg_sql.Literal(pw))
-                        )
-                grants_part = sql_text.split("-- Enforce read-only default")[1]
-                cur.execute("-- Enforce read-only default" + grants_part)
-                cur.execute(
-                    "TRUNCATE TABLE app_ops.daily_usage, app_ops.rate_limits, app_ops.request_logs;"
-                )
-
-    return {
-        "admin_url": admin_url,
-        "ro_url": _build_role_url(admin_url, "agent_ro", ro_pw),
-        "writer_url": _build_role_url(admin_url, "app_writer", writer_pw),
-    }
 
 
 def test_agent_ro_role_blocks_all_forbidden_actions_with_parser_bypassed(pg_env: dict[str, str]) -> None:
@@ -145,6 +75,8 @@ def test_row_cap_and_truncated_flag_and_analysis_limit(pg_env: dict[str, str]) -
 
 
 def test_app_writer_role_isolated_from_raw_schema(pg_env: dict[str, str]) -> None:
+    with psycopg.connect(pg_env["admin_url"], autocommit=True) as conn:
+        conn.execute("TRUNCATE TABLE app_ops.daily_usage, app_ops.rate_limits, app_ops.request_logs;")
     writer = AppWriterDB(pg_env["writer_url"], min_size=1, max_size=2)
     try:
         now = dt.datetime.now(dt.UTC).replace(tzinfo=None, second=0, microsecond=0)

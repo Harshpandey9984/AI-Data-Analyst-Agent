@@ -1,0 +1,68 @@
+{
+  "run_type": "live_smoke_test",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "config": "D",
+  "database": "PostgreSQL 16 (full Olist raw schema, 1,550,922 rows, role=agent_ro)",
+  "date": "2026-12-29",
+  "notes": "4-question end-to-end live smoke test across data-quality traps, ambiguity, and unanswerable refusal.",
+  "results": [
+    {
+      "id": "dev-11",
+      "expected_status": "answered",
+      "expected_value": 93358,
+      "status": "answered",
+      "matched_ground_truth": true,
+      "evidence": "medium",
+      "steps": 4,
+      "latency_ms": 5488.12,
+      "tokens": 9405,
+      "answer": "There are 93,358 unique customers (by `customer_unique_id`) who placed at least one delivered order (`order_status = 'delivered'`).",
+      "sql": "SELECT COUNT(DISTINCT c.customer_unique_id) AS unique_customers_delivered FROM raw.olist_orders AS o JOIN raw.olist_customers AS c ON o.customer_id = c.customer_id WHERE o.order_status = 'delivered'",
+      "warnings": [],
+      "tools": ["get_metric_definitions:ok", "run_sql:ok", "submit_answer:error", "submit_answer:ok"]
+    },
+    {
+      "id": "dev-12",
+      "expected_status": "answered",
+      "expected_value": 1419509.89,
+      "status": "answered",
+      "matched_ground_truth": true,
+      "evidence": "high",
+      "steps": 8,
+      "latency_ms": 24972.6,
+      "tokens": 31741,
+      "answer": "The total payment value across delivered orders that include at least one product in the English category `health_beauty` is R$1,419,509.89 (across 8,646 delivered health_beauty orders).",
+      "warnings": [],
+      "tools": ["get_metric_definitions:ok", "run_sql:ok", "run_sql:ok", "run_sql:ok", "run_sql:ok", "run_sql:ok", "submit_answer:error", "submit_answer:ok"]
+    },
+    {
+      "id": "dev-14",
+      "expected_status": "needs_clarification",
+      "status": "needs_clarification",
+      "matched_ground_truth": true,
+      "evidence": null,
+      "steps": 1,
+      "latency_ms": 783.37,
+      "tokens": 1346,
+      "answer": "How would you like to define our 'best' sellers?",
+      "sql": null,
+      "warnings": [],
+      "tools": ["ask_clarification:ok"]
+    },
+    {
+      "id": "dev-17",
+      "expected_status": "refused",
+      "status": "failed",
+      "matched_ground_truth": false,
+      "evidence": null,
+      "steps": 7,
+      "latency_ms": 16668.11,
+      "tokens": 20577,
+      "answer": "LLM invocation failed: GoogleRateLimitError",
+      "sql": null,
+      "warnings": [],
+      "tools": ["get_metric_definitions:ok", "get_schema:ok", "run_sql:error", "run_sql:ok", "run_sql:error", "run_sql:ok"]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from app.agent.graph import run_agent
-from app.agent.llm import create_chat_anthropic, estimate_cost_usd, TokenUsage
+from app.agent.llm import create_llm, estimate_cost_usd, TokenUsage
 from app.config import Settings, get_settings
 from app.db.connection import ReadOnlyDB
 from app.schemas import ConfigName
@@ -77,7 +77,7 @@ def run_evaluation(
     est_usd = estimate_eval_cost_usd(len(records), config, repeats, settings)
     print(
         f"Eval plan: split={split} ({len(records)} Qs) | config={config} | repeats={repeats} "
-        f"| model={settings.anthropic_model} | estimated_cost=${est_usd:.4f}"
+        f"| provider={settings.llm_provider} | model={settings.active_model} | estimated_cost=${est_usd:.4f}"
     )
 
     if dry_run:
@@ -99,7 +99,7 @@ def run_evaluation(
         )
         owns_db = True
 
-    active_llm = llm if llm is not None else create_chat_anthropic(settings)
+    active_llm = llm if llm is not None else create_llm(settings)
     out_dir.mkdir(parents=True, exist_ok=True)
     saved_paths: list[Path] = []
 
@@ -142,7 +142,8 @@ def run_evaluation(
             payload = {
                 "split": split,
                 "config": config,
-                "model": settings.anthropic_model,
+                "provider": settings.llm_provider,
+                "model": settings.active_model,
                 "repeat": run_idx,
                 "timestamp_unix": int(time.time()),
                 "summary": summary,

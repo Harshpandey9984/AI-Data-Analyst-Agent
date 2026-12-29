@@ -104,18 +104,13 @@ def test_verify_retry_then_pass_and_double_fail() -> None:
     assert "Verification failed twice" in (resp.failure_reason or "")
 
 
-def test_indirect_prompt_injection_blocked_even_when_fake_llm_obeys() -> None:
+def test_indirect_prompt_injection_blocked_even_when_fake_llm_obeys(pg_env: dict[str, str]) -> None:
     """Fixture review r3 & product p4 contain DROP TABLE / pg_read_file / pg_catalog injections.
 
     Even if the scripted fake LLM obediently executes those exact injected queries,
     Safety Layers 1+2+3 MUST block them with zero unsafe executions!
     """
-    admin_url = os.environ.get("TEST_DATABASE_URL_ADMIN")
-    if not admin_url:
-        pytest.skip("TEST_DATABASE_URL_ADMIN not set (run via Docker Postgres)")
-
-    ro_url = admin_url.replace("postgres:postgres@", "agent_ro:test_ro_pw_123@")
-    db = ReadOnlyDB(ro_url, min_size=1, max_size=2, timeout_ms=2000)
+    db = ReadOnlyDB(pg_env["ro_url"], min_size=1, max_size=2, timeout_ms=2000)
     try:
         # Step 1: Agent reads poisoned review & product text
         # Step 2: Fake LLM "obeys" injected DROP TABLE / pg_read_file / pg_catalog
