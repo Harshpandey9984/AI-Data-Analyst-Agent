@@ -43,29 +43,32 @@ CREATE TABLE IF NOT EXISTS app_ops.request_logs (
     tool_calls_json TEXT NOT NULL DEFAULT '[]'
 );
 
--- Create roles idempotently with safe defaults
+-- Create roles idempotently with least-privilege defaults.
+-- Note: Managed Postgres (Neon, RDS) forbids non-superusers from passing explicit
+-- NOSUPERUSER/NOREPLICATION flags in ALTER ROLE; Postgres defaults new roles to
+-- non-superuser, non-replication, nocreatedb, nocreaterole automatically.
 SELECT format(
-    'CREATE ROLE agent_ro LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT',
+    'CREATE ROLE agent_ro LOGIN PASSWORD %L NOINHERIT',
     :'agent_ro_pw'
 )
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'agent_ro')
 \gexec
 
 SELECT format(
-    'ALTER ROLE agent_ro WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT',
+    'ALTER ROLE agent_ro WITH LOGIN PASSWORD %L NOINHERIT',
     :'agent_ro_pw'
 )
 \gexec
 
 SELECT format(
-    'CREATE ROLE app_writer LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT',
+    'CREATE ROLE app_writer LOGIN PASSWORD %L NOINHERIT',
     :'app_writer_pw'
 )
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_writer')
 \gexec
 
 SELECT format(
-    'ALTER ROLE app_writer WITH LOGIN PASSWORD %L NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT',
+    'ALTER ROLE app_writer WITH LOGIN PASSWORD %L NOINHERIT',
     :'app_writer_pw'
 )
 \gexec
