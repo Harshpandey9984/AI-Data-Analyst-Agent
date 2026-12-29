@@ -1,0 +1,27 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Dataset (Olist CC BY-NC-SA 4.0 — never commit)
+data/
+*.csv
+*.zip
+# Tiny 100% synthetic test-only fixtures required for offline CI
+!tests/fixtures/*.csv
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local logs & scratch
+logs/
+*.log
+.DS_Store
+Thumbs.db

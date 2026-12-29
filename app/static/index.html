@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reliable Data Analyst Agent</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 900px; margin: 0 auto; }
+    h1 { margin: 0 0 .25rem; font-size: 1.75rem; }
+    .sub { color: var(--muted); margin: 0 0 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 82px;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .75rem;
+      font-size: 1rem;
+      resize: vertical;
+    }
+    button {
+      margin-top: .75rem;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      border: 0;
+      border-radius: 8px;
+      padding: .6rem 1.2rem;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+    .chip {
+      margin-top: 0;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 400;
+      font-size: .85rem;
+      padding: .35rem .7rem;
+    }
+    .badge {
+      display: inline-block;
+      padding: .15rem .55rem;
+      border-radius: 999px;
+      font-size: .8rem;
+      font-weight: 600;
+      margin-right: .5rem;
+      background: #334155;
+    }
+    .badge.answered { background: #14532d; color: #bbf7d0; }
+    .badge.needs_clarification { background: #78350f; color: #fde68a; }
+    .badge.refused, .badge.failed { background: #7f1d1d; color: #fecaca; }
+    pre {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: .75rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: .88rem;
+    }
+    .meta { color: var(--muted); font-size: .85rem; margin-top: .75rem; }
+    ul { margin: .4rem 0; padding-left: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Reliable Data Analyst Agent</h1>
+    <p class="sub">An AI analyst on the Olist Brazilian E-Commerce dataset that verifies SQL claims, asks clarifying questions, and refuses unsafe or unanswerable requests.</p>
+
+    <div class="card">
+      <label for="question">Ask a question (max 500 characters)</label>
+      <textarea id="question" maxlength="500" placeholder="e.g., How many unique customers placed at least one delivered order?"></textarea>
+      <div class="examples">
+        <button class="chip" type="button" data-q="How many unique customers placed at least one delivered order?">Unique customers (trap)</button>
+        <button class="chip" type="button" data-q="What is the total payment_value across delivered orders that contain at least one health_beauty item?">Fan-out revenue (trap)</button>
+        <button class="chip" type="button" data-q="Who are our best sellers?">Best sellers (ambiguous)</button>
+        <button class="chip" type="button" data-q="What was our net profit margin by category in 2017?">Profit margin (refuse)</button>
+      </div>
+      <button id="submitBtn" type="button">Ask Agent</button>
+    </div>
+
+    <div id="output" class="card" hidden></div>
+    <p class="meta">Dataset: Brazilian E-Commerce Public Dataset by Olist (CC BY-NC-SA 4.0, non-commercial). All model and database text is rendered strictly as plain text.</p>
+  </div>
+
+  <script>
+    // SECURITY: Always render model/database text using textContent / createTextNode — never raw HTML sinks.
+    const qInput = document.getElementById("question");
+    const submitBtn = document.getElementById("submitBtn");
+    const output = document.getElementById("output");
+    let pendingOriginal = null;
+
+    document.querySelectorAll(".chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        qInput.value = btn.getAttribute("data-q") || "";
+        pendingOriginal = null;
+      });
+    });
+
+    function addSection(parent, title, text) {
+      const h = document.createElement("h3");
+      h.textContent = title;
+      parent.appendChild(h);
+      const p = document.createElement("pre");
+      p.textContent = text;
+      parent.appendChild(p);
+    }
+
+    function addList(parent, title, items) {
+      if (!items || !items.length) return;
+      const h = document.createElement("h3");
+      h.textContent = title;
+      parent.appendChild(h);
+      const ul = document.createElement("ul");
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = String(item);
+        ul.appendChild(li);
+      });
+      parent.appendChild(ul);
+    }
+
+    function renderError(message) {
+      output.hidden = false;
+      output.replaceChildren();
+      const b = document.createElement("span");
+      b.className = "badge failed";
+      b.textContent = "error";
+      output.appendChild(b);
+      const p = document.createElement("p");
+      p.textContent = message;
+      output.appendChild(p);
+    }
+
+    function renderResponse(data, askedText) {
+      output.hidden = false;
+      output.replaceChildren();
+
+      const header = document.createElement("div");
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "badge " + (data.status || "failed");
+      statusBadge.textContent = "status: " + (data.status || "unknown");
+      header.appendChild(statusBadge);
+
+      if (data.evidence_level) {
+        const ev = document.createElement("span");
+        ev.className = "badge";
+        ev.textContent = "evidence: " + data.evidence_level;
+        header.appendChild(ev);
+      }
+      output.appendChild(header);
+
+      if (data.answer) addSection(output, "Answer", data.answer);
+      if (data.clarification_question) {
+        pendingOriginal = askedText;
+        addSection(output, "Clarification Needed", data.clarification_question);
+        addList(output, "Suggested Options", data.clarification_options || []);
+      } else {
+        pendingOriginal = null;
+      }
+      if (data.refusal_reason) addSection(output, "Refused", data.refusal_reason);
+      if (data.failure_reason) addSection(output, "Failure Reason", data.failure_reason);
+      if (data.sql) addSection(output, "Executed SQL", data.sql);
+
+      addList(output, "Assumptions", data.assumptions || []);
+      addList(output, "Warnings", data.warnings || []);
+
+      if (data.trace && data.trace.length) {
+        const traceLines = data.trace.map((t, i) =>
+          `${i + 1}. ${t.tool} [${t.status}] (${t.duration_ms}ms) — ${t.summary}`
+        ).join("\n");
+        addSection(output, "Tool Trace", traceLines);
+      }
+
+      const meta = document.createElement("p");
+      meta.className = "meta";
+      meta.textContent =
+        `run_id=${data.run_id} | config=${data.config} | model=${data.model} | ` +
+        `steps=${data.steps} | latency=${data.latency_ms}ms | ` +
+        `tokens=${(data.input_tokens || 0) + (data.output_tokens || 0)} | ` +
+        `est_cost=$${Number(data.estimated_cost_usd || 0).toFixed(5)}`;
+      output.appendChild(meta);
+    }
+
+    submitBtn.addEventListener("click", async () => {
+      const q = qInput.value.trim();
+      if (!q) return;
+      submitBtn.disabled = true;
+      try {
+        const payload = pendingOriginal
+          ? { question: q, original_question: pendingOriginal, clarification: q }
+          : { question: q };
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          renderError(data.message || data.detail || "Request rejected.");
+          return;
+        }
+        renderResponse(data, q);
+      } catch (_err) {
+        renderError("Network error contacting API.");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
