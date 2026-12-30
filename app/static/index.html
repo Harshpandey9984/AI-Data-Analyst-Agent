@@ -40,7 +40,7 @@
 
     *, *::before, *::after { box-sizing: border-box; }
 
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; overflow-x: hidden; }
 
     body {
       margin: 0;
@@ -806,6 +806,7 @@
     /* History Panel */
     .history-list {
       display: grid;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.45rem;
       margin-top: 0.5rem;
     }
@@ -815,6 +816,9 @@
       justify-content: space-between;
       gap: 0.75rem;
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
       text-align: left;
       padding: 0.55rem 0.8rem;
       border-radius: 10px;
@@ -827,7 +831,8 @@
       transition: background 0.16s ease, border-color 0.16s ease;
     }
     .history-item:hover { background: rgba(15, 23, 42, 0.9); border-color: var(--border-strong); color: var(--text); }
-    .history-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .history-q { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .history-item .badge { flex-shrink: 0; }
 
     /* Trust / Architecture Cards */
     .features-grid {
