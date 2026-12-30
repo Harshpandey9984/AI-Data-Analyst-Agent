@@ -62,7 +62,7 @@ class ReadOnlyDB:
 
         self.timeout_ms = timeout_ms
         self._pool = ConnectionPool(
-            conninfo=database_url,
+            conninfo=database_url.strip(),
             min_size=min_size,
             max_size=max_size,
             timeout=5.0,
@@ -153,7 +153,7 @@ class AppWriterDB:
         from psycopg_pool import ConnectionPool
 
         self._pool = ConnectionPool(
-            conninfo=database_url,
+            conninfo=database_url.strip(),
             min_size=min_size,
             max_size=max_size,
             timeout=5.0,

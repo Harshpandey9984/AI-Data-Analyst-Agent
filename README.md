@@ -4,8 +4,10 @@
 
 ## Demo
 
+- **Live public demo:** **[https://reliable-data-agent.onrender.com](https://reliable-data-agent.onrender.com)** (Render Free Web Service + Neon Free PostgreSQL 16, **1,550,922** real Olist rows; note: Render Free spins down after 15 min idle, ~50–60s cold start)
+- **Health check:** `https://reliable-data-agent.onrender.com/health`
 - **Local demo:** `docker compose up --build` → open `http://localhost:8000`
-- **Hosted deployment:** Configured for **Render Free Web Service** ([render.yaml](render.yaml)) + **Neon Free PostgreSQL (1 GB)** — full guide in [docs/deploy_render.md](docs/deploy_render.md).
+- **Deployment blueprint:** [render.yaml](render.yaml) | guide: [docs/deploy_render.md](docs/deploy_render.md)
 - **Video script:** [docs/demo_script.md](docs/demo_script.md)
 
 ## Evaluation Results

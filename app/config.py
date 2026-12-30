@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -52,6 +52,19 @@ class Settings(BaseSettings):
     rate_limit_per_ip_per_min: int = Field(default=10, alias="RATE_LIMIT_PER_IP_PER_MIN", ge=1)
     daily_request_cap: int = Field(default=200, alias="DAILY_REQUEST_CAP", ge=1)
     daily_spend_cap_usd: float = Field(default=5.00, alias="DAILY_SPEND_CAP_USD", ge=0.0)
+
+    @field_validator(
+        "anthropic_api_key",
+        "gemini_api_key",
+        "database_url_ro",
+        "database_url_admin",
+        "database_url_writer",
+        mode="before",
+    )
+    @classmethod
+    def _strip_secret_whitespace(cls, value: object) -> object:
+        # Guard against stray CR/LF or trailing spaces pasted from Windows editors.
+        return value.strip() if isinstance(value, str) else value
 
     @property
     def active_model(self) -> str:
