@@ -184,12 +184,19 @@
       gap: 0.45rem;
       padding: 0.28rem 0.72rem;
       border-radius: 999px;
+      font-family: var(--font-sans);
       font-size: 0.76rem;
       font-weight: 500;
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid var(--border);
       color: var(--text-soft);
       white-space: nowrap;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+    .status-pill:hover {
+      border-color: var(--border-strong);
+      background: rgba(30, 41, 59, 0.9);
     }
     .dot {
       width: 7px;
@@ -938,10 +945,10 @@
         <span>Reliable Data Agent</span>
       </a>
       <div class="topbar-right">
-        <span class="status-pill" id="healthPill" role="status" aria-live="polite">
+        <button type="button" class="status-pill" id="healthPill" role="status" aria-live="polite" title="Click to re-check API status">
           <span class="dot" id="healthDot"></span>
           <span id="healthText">Checking API…</span>
-        </span>
+        </button>
         <a class="nav-link hide-xs" href="#architecture">Safety</a>
         <a class="nav-link" href="https://github.com/Harshpandey9984/AI-Data-Analyst-Agent" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
@@ -1525,6 +1532,9 @@
           }
           renderResponse(data, q);
           saveHistoryItem(pendingOriginal ? q : q, data.status);
+          if (healthFailures > 0 || healthDot.className !== "dot online") {
+            checkHealth(false);
+          }
         } catch (_err) {
           renderError("Network error contacting API. If this is the first request after idle, wait ~30s for Render to wake and retry.");
         } finally {
@@ -1532,16 +1542,39 @@
         }
       }
 
-      async function checkHealth() {
+      let healthRetryTimer = null;
+      let healthFailures = 0;
+
+      function scheduleHealthCheck(delayMs) {
+        clearTimeout(healthRetryTimer);
+        healthRetryTimer = setTimeout(() => { checkHealth(false); }, delayMs);
+      }
+
+      async function checkHealth(manual) {
+        clearTimeout(healthRetryTimer);
+        if (manual) {
+          healthDot.className = "dot";
+          healthText.textContent = "Checking API…";
+        }
         try {
-          const res = await fetch("/health");
-          if (!res.ok) throw new Error("bad");
+          const res = await fetch("/health", { cache: "no-store" });
+          if (!res.ok) throw new Error("http_" + res.status);
           const data = await res.json();
+          healthFailures = 0;
           healthDot.className = "dot online";
           healthText.textContent = (data.model || "Online") + (data.db_configured ? " · DB Ready" : " · No DB");
+          scheduleHealthCheck(45000);
         } catch (_err) {
-          healthDot.className = "dot offline";
-          healthText.textContent = "API Offline";
+          healthFailures += 1;
+          if (healthFailures <= 2) {
+            healthDot.className = "dot";
+            healthText.textContent = "Waking API…";
+            scheduleHealthCheck(healthFailures === 1 ? 3000 : 6000);
+          } else {
+            healthDot.className = "dot offline";
+            healthText.textContent = "API Offline · Retry";
+            scheduleHealthCheck(15000);
+          }
         }
       }
 
@@ -1566,11 +1599,18 @@
         renderHistory();
       });
 
+      const healthPill = document.getElementById("healthPill");
+      healthPill.addEventListener("click", () => { healthFailures = 0; checkHealth(true); });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkHealth(false);
+      });
+      window.addEventListener("online", () => { healthFailures = 0; checkHealth(true); });
+
       // Init
       renderExamples();
       renderHistory();
       updateCharCounter();
-      checkHealth();
+      checkHealth(false);
     })();
   </script>
 </body>
