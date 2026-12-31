@@ -114,6 +114,7 @@ def create_app(
         )
 
     @app.get("/health")
+    @app.get("/api/status")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",

@@ -1550,6 +1550,28 @@
         healthRetryTimer = setTimeout(() => { checkHealth(false); }, delayMs);
       }
 
+      async function fetchStatus() {
+        let lastErr = "network_error";
+        for (const path of ["/health", "/api/status"]) {
+          try {
+            const res = await fetch(path, { cache: "no-store", credentials: "same-origin" });
+            if (!res.ok) {
+              lastErr = path + " HTTP " + res.status;
+              continue;
+            }
+            const ct = res.headers.get("content-type") || "";
+            if (!ct.includes("application/json")) {
+              lastErr = path + " non-JSON";
+              continue;
+            }
+            return await res.json();
+          } catch (err) {
+            lastErr = path + " " + (err && err.name ? err.name : "network");
+          }
+        }
+        throw new Error(lastErr);
+      }
+
       async function checkHealth(manual) {
         clearTimeout(healthRetryTimer);
         if (manual) {
@@ -1557,15 +1579,16 @@
           healthText.textContent = "Checking API…";
         }
         try {
-          const res = await fetch("/health", { cache: "no-store" });
-          if (!res.ok) throw new Error("http_" + res.status);
-          const data = await res.json();
+          const data = await fetchStatus();
           healthFailures = 0;
           healthDot.className = "dot online";
           healthText.textContent = (data.model || "Online") + (data.db_configured ? " · DB Ready" : " · No DB");
+          document.getElementById("healthPill").title = "API connected — click to re-check";
           scheduleHealthCheck(45000);
-        } catch (_err) {
+        } catch (err) {
           healthFailures += 1;
+          const detail = err && err.message ? err.message : "network error";
+          document.getElementById("healthPill").title = "Last error: " + detail + " (click to retry)";
           if (healthFailures <= 2) {
             healthDot.className = "dot";
             healthText.textContent = "Waking API…";
